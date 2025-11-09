@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Лабораторна робота — Симуляція частинок (HTML, CSS, JS)</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(180deg, #0f172a, #1e293b);
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      color: #38bdf8;
+    }
+
+    #controls {
+      margin-top: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 10px 20px;
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    button, input[type=range] {
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      background-color: #334155;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background-color: #38bdf8;
+      color: #0f172a;
+    }
+
+    #canvas {
+      margin-top: 15px;
+      background: radial-gradient(circle at center, #1e293b, #0f172a);
+      border: 2px solid #334155;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Лабораторна: Симуляція руху частинок</h1>
+    <p>HTML + CSS + JavaScript</p>
+  </header>
+
+  <div id="controls">
+    <button id="startBtn">▶️ Запустити</button>
+    <button id="stopBtn">⏸️ Зупинити</button>
+    <button id="addBtn">➕ Додати частинку</button>
+    <button id="clearBtn">🧹 Очистити</button>
+    <label>Гравітація: <input type="range" id="gravityRange" min="0" max="1" step="0.05" value="0.3"></label>
+    <button id="attractBtn">🧲 Притягування до курсора</button>
+    <button id="themeBtn">🎨 Змінити тему</button>
+  </div>
+
+  <canvas id="canvas" width="900" height="500"></canvas>
+
+  <script>
+    // === Налаштування сцени ===
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let particles = [];
+    let gravity = 0.3;
+    let running = false;
+    let attractMode = false;
+    let theme = 'dark';
+    let mouse = { x: 0, y: 0 };
+
+    // === Клас частинки ===
+    class Particle {
+      constructor(x, y, radius, color) {
+        this.x = x;
+        this.y = y;
+        this.radius = radius;
+        this.color = color;
+        this.vx = (Math.random() - 0.5) * 5;
+        this.vy = (Math.random() - 0.5) * 5;
+      }
+
+      update() {
+        if (attractMode) {
+          let dx = mouse.x - this.x;
+          let dy = mouse.y - this.y;
+          let dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 200) {
+            this.vx += dx / 1000;
+            this.vy += dy / 1000;
+          }
+        }
+
+        this.vy += gravity;
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Відскоки від стінок
+        if (this.x + this.radius > canvas.width || this.x - this.radius < 0) this.vx *= -0.9;
+        if (this.y + this.radius > canvas.height || this.y - this.radius < 0) this.vy *= -0.9;
+
+        this.x = Math.max(this.radius, Math.min(canvas.width - this.radius, this.x));
+        this.y = Math.max(this.radius, Math.min(canvas.height - this.radius, this.y));
+
+        this.draw();
+      }
+
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+      }
+    }
+
+    // === Функції ===
+    function randomColor() {
+      const colors = ['#38bdf8', '#a78bfa', '#f472b6', '#facc15', '#4ade80'];
+      return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    function addParticle(x = Math.random() * canvas.width, y = Math.random() * canvas.height) {
+      const radius = Math.random() * 10 + 5;
+      const color = randomColor();
+      particles.push(new Particle(x, y, radius, color));
+    }
+
+    function animate() {
+      if (!running) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let p of particles) {
+        p.update();
+      }
+      requestAnimationFrame(animate);
+    }
+
+    // === Обробники подій ===
+    document.getElementById('startBtn').onclick = () => {
+      if (!running) {
+        running = true;
+        animate();
+      }
+    };
+
+    document.getElementById('stopBtn').onclick = () => running = false;
+    document.getElementById('addBtn').onclick = () => addParticle();
+    document.getElementById('clearBtn').onclick = () => particles = [];
+
+    document.getElementById('gravityRange').oninput = e => gravity = parseFloat(e.target.value);
+    document.getElementById('attractBtn').onclick = () => attractMode = !attractMode;
+
+    document.getElementById('themeBtn').onclick = () => {
+      if (theme === 'dark') {
+        document.body.style.background = 'linear-gradient(180deg, #f8fafc, #cbd5e1)';
+        document.body.style.color = '#0f172a';
+        theme = 'light';
+      } else {
+        document.body.style.background = 'linear-gradient(180deg, #0f172a, #1e293b)';
+        document.body.style.color = '#e2e8f0';
+        theme = 'dark';
+      }
+    };
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+    });
+
+    // Початкові частинки
+    for (let i = 0; i < 20; i++) addParticle();
+
+  </script>
+</body>
+</html>
